@@ -3,45 +3,46 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-# =====================================
+# =========================================
 # PAGE CONFIG
-# =====================================
+# =========================================
 
 st.set_page_config(
     page_title="Simulasi Ekonomi SDA Nikel",
     layout="wide"
 )
 
-# =====================================
+# =========================================
 # CUSTOM CSS
-# =====================================
+# =========================================
 
 st.markdown("""
 <style>
 
 /* Background utama */
 .stApp {
-    background-color: #0E1117;
-    color: white;
+    background-color: #F5F7FA;
+    color: #1E1E1E;
 }
 
 /* Sidebar */
 section[data-testid="stSidebar"] {
-    background-color: #1A1C24;
+    background-color: #E9EEF5;
 }
 
 /* Judul */
 h1, h2, h3 {
-    color: white;
+    color: #1E3A5F;
     font-weight: bold;
 }
 
 /* Metric Card */
 [data-testid="metric-container"] {
-    background-color: #161B22;
-    border: 1px solid #30363D;
+    background-color: white;
+    border: 1px solid #D6DCE5;
     padding: 15px;
     border-radius: 12px;
+    box-shadow: 0px 2px 6px rgba(0,0,0,0.05);
 }
 
 /* Spacing */
@@ -53,22 +54,22 @@ h1, h2, h3 {
 </style>
 """, unsafe_allow_html=True)
 
-# =====================================
-# DATA
-# =====================================
+# =========================================
+# DATA HISTORIS
+# =========================================
 
 tahun = [2015,2016,2017,2018,2019,
           2020,2021,2022,2023,2024,2025]
 
-harga = [28000,27000,26500,25000,24000,
-          22500,21000,20000,18500,17000,15500]
+harga_hist = [28000,27000,26500,25000,24000,
+               22500,21000,20000,18500,17000,15500]
 
-produksi = [300,350,400,500,600,
-             700,850,950,1100,1250,1400]
+produksi_hist = [300,350,400,500,600,
+                  700,850,950,1100,1250,1400]
 
-# =====================================
+# =========================================
 # SIDEBAR
-# =====================================
+# =========================================
 
 with st.sidebar:
 
@@ -101,42 +102,50 @@ with st.sidebar:
 
     st.subheader("⚙️ Parameter Simulasi")
 
-    a = st.number_input(
-        "Intercept Permintaan (a)",
-        value=31000
+    a = st.slider(
+        "Harga Maksimum",
+        20000,
+        50000,
+        31000
     )
 
-    b = st.number_input(
-        "Koefisien Permintaan (b)",
-        value=11
+    b = st.slider(
+        "Koefisien Permintaan",
+        1,
+        20,
+        11
     )
 
-    mc = st.number_input(
-        "Marginal Cost (MC)",
-        value=6000
+    mc = st.slider(
+        "Marginal Cost",
+        1000,
+        15000,
+        6000
     )
 
-    stok_awal = st.number_input(
-        "Cadangan Awal",
-        value=20000
-    )
-
-    ekstraksi = st.slider(
-        "Laju Ekstraksi Tahunan",
-        100,
-        3000,
+    green_tax = st.slider(
+        "Green Taxes",
+        0,
+        5000,
         1000
     )
 
     r = st.slider(
-        "Tingkat Diskonto",
-        0.01,
-        0.20,
-        0.05
+        "Tingkat Diskonto (%)",
+        1,
+        20,
+        5
+    ) / 100
+
+    stok_awal = st.slider(
+        "Cadangan Awal",
+        10000,
+        50000,
+        20000
     )
 
     pasar = st.selectbox(
-        "Mekanisme Pasar",
+        "Struktur Pasar",
         [
             "Persaingan",
             "Monopoli",
@@ -153,310 +162,370 @@ with st.sidebar:
             3
         )
 
-# =====================================
+# =========================================
+# PERHITUNGAN EKONOMI
+# =========================================
+
+mc_total = mc + green_tax
+
+if pasar == "Persaingan":
+
+    produksi = (a - mc_total) / b
+    harga = mc_total
+
+    struktur = """
+    Pasar persaingan menghasilkan:
+    - harga lebih rendah,
+    - produksi lebih tinggi,
+    - ekstraksi lebih cepat.
+    """
+
+elif pasar == "Monopoli":
+
+    produksi = (a - mc_total) / (2 * b)
+    harga = a - b * produksi
+
+    struktur = """
+    Monopoli menghasilkan:
+    - harga lebih tinggi,
+    - produksi lebih rendah,
+    - cadangan lebih awet.
+    """
+
+else:
+
+    produksi_perusahaan = (a - mc_total) / (b * (n + 1))
+    produksi = produksi_perusahaan * n
+    harga = a - b * produksi
+
+    struktur = """
+    Oligopoli berada di antara:
+    - pasar persaingan,
+    - dan monopoli.
+    """
+
+# =========================================
+# EKSTRAKSI & STOK
+# =========================================
+
+ekstraksi = max(100, produksi - green_tax / 5)
+
+stok_akhir = max(0, stok_awal - ekstraksi)
+
+waktu_habis = stok_awal / ekstraksi
+
+# =========================================
 # HEADER
-# =====================================
+# =========================================
 
 st.title("📊 Simulasi Ekonomi Sumber Daya Nikel")
 
 st.markdown("""
 Dashboard simulasi ekonomi sumber daya alam nikel berdasarkan:
-- Fungsi permintaan
-- Mekanisme pasar
+- Struktur pasar
+- Tingkat diskonto
+- Green taxes
+- Produksi dan ekstraksi
 - Deplesi stok cadangan
-- Hotelling Rule
 """)
 
 st.markdown("---")
 
-# =====================================
-# METRIC
-# =====================================
+# =========================================
+# METRICS
+# =========================================
 
-c1, c2, c3 = st.columns(3)
+c1, c2, c3, c4 = st.columns(4)
 
-c1.metric("Harga Maksimum", "31.000")
+c1.metric(
+    "Harga Pasar",
+    f"{harga:,.0f}"
+)
 
-c2.metric("MUC Awal", "15.163")
+c2.metric(
+    "Volume Produksi",
+    f"{produksi:,.0f}"
+)
 
-c3.metric("Cadangan Awal", "20.000")
+c3.metric(
+    "Sisa Stok",
+    f"{stok_akhir:,.0f}"
+)
+
+c4.metric(
+    "Waktu Habis",
+    f"{waktu_habis:.1f} Tahun"
+)
 
 st.markdown("---")
 
-# =====================================
-# DATA HISTORIS
-# =====================================
+# =========================================
+# INTERPRETASI
+# =========================================
 
-st.header("📈 Data Historis Nikel 2015–2025")
+st.info(struktur)
 
-df = pd.DataFrame({
-    "Tahun": tahun,
-    "Harga": harga,
-    "Produksi": produksi
-})
-
-col1, col2 = st.columns([1,2])
-
-with col1:
-
-    st.dataframe(df)
-
-with col2:
-
-    fig1, ax1 = plt.subplots(figsize=(10,5))
-
-    fig1.patch.set_facecolor("#0E1117")
-
-    ax1.set_facecolor("#0E1117")
-
-    ax1.plot(
-        tahun,
-        harga,
-        marker='o',
-        linewidth=3,
-        color='#00BFFF'
-    )
-
-    ax1.tick_params(colors='white')
-
-    ax1.spines['bottom'].set_color('white')
-    ax1.spines['top'].set_color('white')
-    ax1.spines['left'].set_color('white')
-    ax1.spines['right'].set_color('white')
-
-    ax1.set_title(
-        "Tren Harga Nikel",
-        color='white'
-    )
-
-    ax1.set_xlabel(
-        "Tahun",
-        color='white'
-    )
-
-    ax1.set_ylabel(
-        "Harga",
-        color='white'
-    )
-
-    st.pyplot(fig1)
-
-st.success("""
-Interpretasi:
-Harga nikel mengalami tren penurunan
-seiring peningkatan produksi tahunan.
+st.warning(f"""
+Green taxes sebesar {green_tax:,}
+meningkatkan biaya produksi sehingga:
+- produksi menurun,
+- ekstraksi menurun,
+- cadangan lebih awet.
 """)
 
 st.markdown("---")
 
-# =====================================
-# SIMULASI KURVA PERMINTAAN
-# =====================================
+# =========================================
+# GRAFIK HISTORIS
+# =========================================
+
+st.header("📈 Data Historis Harga Nikel 2015–2025")
+
+fig1, ax1 = plt.subplots(figsize=(10,5))
+
+fig1.patch.set_facecolor("white")
+ax1.set_facecolor("white")
+
+ax1.plot(
+    tahun,
+    harga_hist,
+    marker='o',
+    linewidth=3,
+    color='#1E88E5'
+)
+
+ax1.tick_params(colors='black')
+
+ax1.spines['bottom'].set_color('black')
+ax1.spines['top'].set_color('black')
+ax1.spines['left'].set_color('black')
+ax1.spines['right'].set_color('black')
+
+ax1.set_title(
+    "Tren Harga Nikel",
+    color='black'
+)
+
+ax1.set_xlabel(
+    "Tahun",
+    color='black'
+)
+
+ax1.set_ylabel(
+    "Harga",
+    color='black'
+)
+
+st.pyplot(fig1)
+
+st.markdown("---")
+
+# =========================================
+# KURVA PERMINTAAN
+# =========================================
 
 st.header("📉 Simulasi Kurva Permintaan")
 
 Q = np.linspace(0,3000,100)
 
-P = a - b*Q
+P = a - b * Q
 
 fig2, ax2 = plt.subplots(figsize=(10,5))
 
-fig2.patch.set_facecolor("#0E1117")
-
-ax2.set_facecolor("#0E1117")
+fig2.patch.set_facecolor("white")
+ax2.set_facecolor("white")
 
 ax2.plot(
     Q,
     P,
     linewidth=3,
-    color='#00FFAA'
+    color='#43A047'
 )
 
-ax2.tick_params(colors='white')
+ax2.tick_params(colors='black')
 
-ax2.spines['bottom'].set_color('white')
-ax2.spines['top'].set_color('white')
-ax2.spines['left'].set_color('white')
-ax2.spines['right'].set_color('white')
+ax2.spines['bottom'].set_color('black')
+ax2.spines['top'].set_color('black')
+ax2.spines['left'].set_color('black')
+ax2.spines['right'].set_color('black')
 
 ax2.set_title(
     "Kurva Permintaan Nikel",
-    color='white'
+    color='black'
 )
 
 ax2.set_xlabel(
     "Produksi",
-    color='white'
+    color='black'
 )
 
 ax2.set_ylabel(
     "Harga",
-    color='white'
+    color='black'
 )
 
 st.pyplot(fig2)
 
-st.info("""
-Interpretasi:
-Semakin tinggi produksi nikel,
-harga pasar akan menurun.
-""")
-
 st.markdown("---")
 
-# =====================================
-# MEKANISME PASAR
-# =====================================
+# =========================================
+# PERBANDINGAN PASAR
+# =========================================
 
-st.header("🏭 Mekanisme Pasar")
+st.header("🏭 Perbandingan Struktur Pasar")
 
-if pasar == "Persaingan":
-
-    q = (a - mc)/b
-    p = mc
-
-    interpretasi = """
-    Pasar persaingan menghasilkan harga lebih rendah
-    dan output lebih tinggi.
-    """
-
-elif pasar == "Monopoli":
-
-    q = (a - mc)/(2*b)
-    p = a - b*q
-
-    interpretasi = """
-    Monopoli menghasilkan harga lebih tinggi
-    dan output lebih rendah.
-    """
-
-else:
-
-    q_perusahaan = (a - mc)/(b*(n+1))
-
-    q = q_perusahaan*n
-
-    p = a - b*q
-
-    interpretasi = """
-    Oligopoli berada di antara pasar persaingan
-    dan monopoli.
-    """
-
-hasil1, hasil2 = st.columns(2)
-
-with hasil1:
-
-    st.metric(
-        "Harga Pasar",
-        round(p,2)
-    )
-
-with hasil2:
-
-    st.metric(
-        "Produksi Optimal",
-        round(q,2)
-    )
-
-st.warning(interpretasi)
-
-st.markdown("---")
-
-# =====================================
-# DEPLESI CADANGAN
-# =====================================
-
-st.header("⛏️ Simulasi Deplesi Stok Cadangan")
-
-tahun_dep = np.arange(0,20)
-
-stok = stok_awal - (ekstraksi*tahun_dep)
-
-stok = np.maximum(stok,0)
+pasar_data = pd.DataFrame({
+    "Pasar": ["Persaingan", "Monopoli", "Oligopoli"],
+    "Produksi": [
+        (a - mc_total)/b,
+        (a - mc_total)/(2*b),
+        (a - mc_total)/(b*4)
+    ],
+    "Harga": [
+        mc_total,
+        a - b*((a - mc_total)/(2*b)),
+        a - b*((a - mc_total)/(b*4))
+    ]
+})
 
 fig3, ax3 = plt.subplots(figsize=(10,5))
 
-fig3.patch.set_facecolor("#0E1117")
+fig3.patch.set_facecolor("white")
+ax3.set_facecolor("white")
 
-ax3.set_facecolor("#0E1117")
+x = np.arange(len(pasar_data["Pasar"]))
 
-ax3.plot(
-    tahun_dep,
-    stok,
-    marker='o',
-    linewidth=3,
-    color='#FF4B4B'
+ax3.bar(
+    x - 0.2,
+    pasar_data["Produksi"],
+    width=0.4,
+    label="Produksi",
+    color="#42A5F5"
 )
 
-ax3.tick_params(colors='white')
+ax3.bar(
+    x + 0.2,
+    pasar_data["Harga"],
+    width=0.4,
+    label="Harga",
+    color="#EF5350"
+)
 
-ax3.spines['bottom'].set_color('white')
-ax3.spines['top'].set_color('white')
-ax3.spines['left'].set_color('white')
-ax3.spines['right'].set_color('white')
+ax3.set_xticks(x)
+
+ax3.set_xticklabels(
+    pasar_data["Pasar"],
+    color='black'
+)
+
+ax3.tick_params(colors='black')
+
+ax3.spines['bottom'].set_color('black')
+ax3.spines['top'].set_color('black')
+ax3.spines['left'].set_color('black')
+ax3.spines['right'].set_color('black')
+
+ax3.legend()
 
 ax3.set_title(
-    "Deplesi Cadangan",
-    color='white'
-)
-
-ax3.set_xlabel(
-    "Tahun",
-    color='white'
-)
-
-ax3.set_ylabel(
-    "Sisa Cadangan",
-    color='white'
+    "Perbandingan Struktur Pasar",
+    color='black'
 )
 
 st.pyplot(fig3)
 
-st.error("""
+st.success("""
 Interpretasi:
-Semakin tinggi laju ekstraksi,
-cadangan akan habis lebih cepat.
+- Persaingan menghasilkan produksi tertinggi.
+- Monopoli menghasilkan harga tertinggi.
+- Oligopoli berada di tengah.
 """)
 
 st.markdown("---")
 
-# =====================================
+# =========================================
+# DEPLESI CADANGAN
+# =========================================
+
+st.header("⛏️ Simulasi Deplesi Cadangan")
+
+tahun_dep = np.arange(0,20)
+
+stok = stok_awal - (ekstraksi * tahun_dep)
+
+stok = np.maximum(stok,0)
+
+fig4, ax4 = plt.subplots(figsize=(10,5))
+
+fig4.patch.set_facecolor("white")
+ax4.set_facecolor("white")
+
+ax4.plot(
+    tahun_dep,
+    stok,
+    marker='o',
+    linewidth=3,
+    color='#FB8C00'
+)
+
+ax4.tick_params(colors='black')
+
+ax4.spines['bottom'].set_color('black')
+ax4.spines['top'].set_color('black')
+ax4.spines['left'].set_color('black')
+ax4.spines['right'].set_color('black')
+
+ax4.set_title(
+    "Deplesi Cadangan Nikel",
+    color='black'
+)
+
+ax4.set_xlabel(
+    "Tahun",
+    color='black'
+)
+
+ax4.set_ylabel(
+    "Sisa Cadangan",
+    color='black'
+)
+
+st.pyplot(fig4)
+
+st.error(f"""
+Cadangan diperkirakan habis dalam
+{waktu_habis:.1f} tahun.
+""")
+
+st.markdown("---")
+
+# =========================================
 # HOTELLING RULE
-# =====================================
+# =========================================
 
 st.header("📊 Hotelling Rule")
 
 lambda0 = 15163
 
-T = (1/r)*np.log((a-mc)/lambda0)
+T = (1/r) * np.log((a - mc_total) / lambda0)
 
-col1, col2 = st.columns(2)
+st.metric(
+    "Nilai Hotelling Rule (T*)",
+    round(T,2)
+)
 
-with col1:
-
-    st.metric(
-        "Nilai T*",
-        round(T,2)
-    )
-
-with col2:
-
-    st.info("""
-    Interpretasi:
-
-    • Diskonto tinggi mempercepat eksploitasi SDA
-
-    • MUC meningkat saat SDA semakin langka
-
-    • Efisiensi dinamis penting dalam pengelolaan SDA
-    """)
+st.info("""
+Interpretasi:
+- Tingkat diskonto tinggi mempercepat eksploitasi SDA.
+- Green taxes dapat mengurangi ekstraksi SDA.
+- Efisiensi dinamis penting dalam pengelolaan nikel.
+""")
 
 st.markdown("---")
 
-# =====================================
+# =========================================
 # FOOTER
-# =====================================
+# =========================================
 
 st.caption("""
 Dashboard Simulasi Ekonomi SDA Nikel • UNISBA • 2026
